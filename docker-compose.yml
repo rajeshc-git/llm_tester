@@ -1,0 +1,27 @@
+services:
+  local-llm-tester:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: local-llm-tester
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - HOSTNAME=0.0.0.0
+    restart: unless-stopped
+    # Uncomment the line below on Linux to access LLM servers
+    # running on the host machine (e.g. Ollama on localhost:11434).
+    # When using host networking, remove the "ports" section above.
+    # network_mode: host
+
+    # If you DON'T use host networking, use this to reach the
+    # host machine's localhost from inside the container:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
