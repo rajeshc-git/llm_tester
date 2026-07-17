@@ -49,7 +49,7 @@ function formatAnthropicMessages(messages: any[]) {
 
 export async function POST(request: Request) {
   try {
-    const { baseURL, apiKey, model, messages, temperature, maxTokens } = await request.json();
+    let { baseURL, apiKey, model, messages, temperature, maxTokens } = await request.json();
 
     if (!baseURL) {
       return NextResponse.json({ error: 'Base URL is required' }, { status: 400 });
@@ -61,13 +61,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Messages array is required' }, { status: 400 });
     }
 
-    const urlLower = baseURL.trim().toLowerCase();
+    // Ensure URL has a protocol prefix (http:// or https://)
+    baseURL = baseURL.trim();
+    if (!/^https?:\/\//i.test(baseURL)) {
+      baseURL = `http://${baseURL}`;
+    }
+
+    const urlLower = baseURL.toLowerCase();
     const isAnthropicUrl = urlLower.includes('anthropic.com') || urlLower.endsWith('/messages') || urlLower.includes('/v1/messages');
     const isClaudeModel = model.toLowerCase().startsWith('claude');
     const isAnthropicBroker = urlLower.includes('openai.com') || urlLower.includes('apishop.ai') || urlLower.includes('openrouter.ai') || urlLower.includes('deepseek.com');
     const isAnthropicStyle = isAnthropicUrl || (isClaudeModel && !isAnthropicBroker);
 
-    let targetUrl = baseURL.trim();
+    let targetUrl = baseURL;
     if (targetUrl.endsWith('/')) {
       targetUrl = targetUrl.slice(0, -1);
     }
@@ -116,8 +122,25 @@ export async function POST(request: Request) {
       }
     } else {
       // Default to OpenAI compatibility
-      if (!targetUrl.endsWith('/chat/completions') && !targetUrl.endsWith('/v1/chat/completions')) {
-        targetUrl = `${targetUrl}/chat/completions`;
+      const isOllamaUrl = urlLower.includes('ollama') || urlLower.includes('11434');
+
+      if (isOllamaUrl) {
+        // Ensure Ollama requests go to the /v1 compatibility endpoint
+        if (!targetUrl.endsWith('/v1/chat/completions')) {
+          if (targetUrl.endsWith('/v1')) {
+            targetUrl = `${targetUrl}/chat/completions`;
+          } else if (targetUrl.endsWith('/chat/completions')) {
+            if (!targetUrl.includes('/v1/')) {
+              targetUrl = targetUrl.replace(/\/chat\/completions$/, '/v1/chat/completions');
+            }
+          } else {
+            targetUrl = `${targetUrl}/v1/chat/completions`;
+          }
+        }
+      } else {
+        if (!targetUrl.endsWith('/chat/completions') && !targetUrl.endsWith('/v1/chat/completions')) {
+          targetUrl = `${targetUrl}/chat/completions`;
+        }
       }
 
       if (apiKey && apiKey.trim()) {

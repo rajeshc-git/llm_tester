@@ -2,14 +2,21 @@ import { NextResponse } from 'next/server';
 
 export async function POST(request: Request) {
   try {
-    const { baseURL, apiKey } = await request.json();
+    let { baseURL, apiKey } = await request.json();
 
     if (!baseURL) {
       return NextResponse.json({ error: 'Base URL is required' }, { status: 400 });
     }
 
-    const urlLower = baseURL.trim().toLowerCase();
+    // Ensure URL has a protocol prefix (http:// or https://)
+    baseURL = baseURL.trim();
+    if (!/^https?:\/\//i.test(baseURL)) {
+      baseURL = `http://${baseURL}`;
+    }
+
+    const urlLower = baseURL.toLowerCase();
     const isAnthropicUrl = urlLower.includes('anthropic.com') || urlLower.endsWith('/messages') || urlLower.includes('/v1/messages');
+    const isOllamaUrl = urlLower.includes('ollama') || urlLower.includes('11434') || urlLower.includes('/api/tags') || urlLower.endsWith('/tags');
 
     if (isAnthropicUrl) {
       // Anthropic doesn't have a standard public API for client-level model discovery
@@ -26,15 +33,26 @@ export async function POST(request: Request) {
       return NextResponse.json({ models: standardAnthropicModels });
     }
 
-    // Standardize URL: strip trailing slashes, make sure we call /models
+    // Standardize URL: strip trailing slashes
     let modelsUrl = baseURL.trim();
     if (modelsUrl.endsWith('/')) {
       modelsUrl = modelsUrl.slice(0, -1);
     }
     
-    // If it does not end with /models, append it.
-    if (!modelsUrl.endsWith('/models')) {
-      modelsUrl = `${modelsUrl}/models`;
+    if (isOllamaUrl) {
+      // Strip /v1 if present at the end
+      if (modelsUrl.toLowerCase().endsWith('/v1')) {
+        modelsUrl = modelsUrl.slice(0, -3);
+      }
+      // If it doesn't already end with /api/tags or /tags, append /api/tags
+      if (!modelsUrl.toLowerCase().endsWith('/api/tags') && !modelsUrl.toLowerCase().endsWith('/tags')) {
+        modelsUrl = `${modelsUrl}/api/tags`;
+      }
+    } else {
+      // If it does not end with /models, append it.
+      if (!modelsUrl.endsWith('/models')) {
+        modelsUrl = `${modelsUrl}/models`;
+      }
     }
 
     const headers: Record<string, string> = {
@@ -80,7 +98,13 @@ export async function POST(request: Request) {
     // Handle standard formats: { data: [ { id: "..." } ] } or [ "model1", "model2" ]
     let models: Array<{ id: string; name: string }> = [];
     
-    if (data && Array.isArray(data.data)) {
+    if (data && Array.isArray(data.models)) {
+      // Explicitly support Ollama output structure: { models: [ { name: "...", model: "..." } ] }
+      models = data.models.map((item: any) => ({
+        id: item.model || item.name || (typeof item === 'string' ? item : ''),
+        name: item.name || item.model || (typeof item === 'string' ? item : ''),
+      }));
+    } else if (data && Array.isArray(data.data)) {
       models = data.data.map((item: any) => ({
         id: item.id,
         name: item.id,

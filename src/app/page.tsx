@@ -1,19 +1,22 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
-import { 
-  Sparkles, 
-  Bot, 
-  Eye, 
-  EyeOff, 
-  Send, 
-  Menu, 
-  Trash2, 
-  Copy, 
-  Check, 
-  Settings, 
-  RefreshCw, 
-  AlertCircle, 
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import Autocomplete from '@mui/material/Autocomplete';
+import TextField from '@mui/material/TextField';
+import { ThemeProvider, createTheme } from '@mui/material/styles';
+import {
+  Sparkles,
+  Bot,
+  Eye,
+  EyeOff,
+  Send,
+  Menu,
+  Trash2,
+  Copy,
+  Check,
+  Settings,
+  RefreshCw,
+  AlertCircle,
   MessageSquare,
   ChevronDown,
   ChevronUp,
@@ -26,7 +29,16 @@ import {
   Clock,
   Cpu,
   Sun,
-  Moon
+  Moon,
+  Plus,
+  Pin,
+  Folder,
+  Sliders,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelLeft,
+  Search,
+  ShoppingBag
 } from 'lucide-react';
 
 interface Model {
@@ -59,10 +71,15 @@ const getRoutingStyle = (url: string, modelName: string) => {
   const isAnthropicUrl = urlLower.includes('anthropic.com') || urlLower.endsWith('/messages') || urlLower.includes('/v1/messages');
   const isClaudeModel = modelName.toLowerCase().startsWith('claude');
   const isAnthropicBroker = urlLower.includes('openai.com') || urlLower.includes('apishop.ai') || urlLower.includes('openrouter.ai') || urlLower.includes('deepseek.com');
-  
-  return isAnthropicUrl || (isClaudeModel && !isAnthropicBroker)
-    ? 'Anthropic: /v1/messages'
-    : 'OpenAI: /v1/chat/completions';
+  const isOllamaUrl = urlLower.includes('ollama') || urlLower.includes('11434') || urlLower.includes('/api/tags') || urlLower.endsWith('/tags');
+
+  if (isAnthropicUrl || (isClaudeModel && !isAnthropicBroker)) {
+    return 'Anthropic: /v1/messages';
+  } else if (isOllamaUrl) {
+    return 'Ollama: /v1/chat/completions';
+  } else {
+    return 'OpenAI: /v1/chat/completions';
+  }
 };
 
 /* Custom Markdown & Code Block Renderer Component */
@@ -132,6 +149,16 @@ const Base64ImageCard: React.FC<Base64ImageCardProps> = ({
   const estimatedSizeKB = Math.round((rawBase64.length * 0.75) / 1024 * 10) / 10;
   const formatName = mimeType.split('/')[1]?.toUpperCase() || 'IMAGE';
 
+  // Optimized base64 rendering to avoid browser layout engine freeze
+  const displayedBase64 = useMemo(() => {
+    if (rawBase64.length > 20000) {
+      const start = rawBase64.substring(0, 10000);
+      const end = rawBase64.substring(rawBase64.length - 10000);
+      return `${start}\n\n... [TRUNCATED ${rawBase64.length - 20000} CHARACTERS FOR PERFORMANCE - ESTIMATED SIZE: ${estimatedSizeKB} KB] ...\n\n${end}`;
+    }
+    return rawBase64;
+  }, [rawBase64, estimatedSizeKB]);
+
   const handleCopyBase64 = async () => {
     try {
       await navigator.clipboard.writeText(rawBase64);
@@ -196,7 +223,7 @@ const Base64ImageCard: React.FC<Base64ImageCardProps> = ({
 
       {/* Image Preview / Error Area */}
       {hasError ? (
-        <div 
+        <div
           style={{
             display: 'flex',
             flexDirection: 'column',
@@ -217,15 +244,15 @@ const Base64ImageCard: React.FC<Base64ImageCardProps> = ({
           </span>
         </div>
       ) : (
-        <div 
+        <div
           className="base64-image-card-preview"
           onClick={isMobile ? () => !hasError && onZoom && onZoom(dataUrl) : undefined}
           style={{ cursor: isMobile && !hasError ? 'pointer' : 'default' }}
           title={isMobile ? "Expand Image" : undefined}
         >
-          <img 
-            src={dataUrl} 
-            alt={altText || "Extracted image"} 
+          <img
+            src={dataUrl}
+            alt={altText || "Extracted image"}
             onError={() => setHasError(true)}
           />
           {!hasError && onZoom && (
@@ -249,7 +276,7 @@ const Base64ImageCard: React.FC<Base64ImageCardProps> = ({
         <div style={{ display: 'flex', gap: '6px' }}>
           {!hasError && (
             <>
-              <button 
+              <button
                 type="button"
                 onClick={handleCopyImage}
                 className="base64-image-card-btn base64-image-card-btn-primary"
@@ -257,7 +284,7 @@ const Base64ImageCard: React.FC<Base64ImageCardProps> = ({
                 {copiedImage ? <Check size={12} /> : <Copy size={12} />}
                 {copiedImage ? 'Image Copied!' : 'Copy Image'}
               </button>
-              <button 
+              <button
                 type="button"
                 onClick={handleDownload}
                 className="base64-image-card-btn base64-image-card-btn-secondary"
@@ -270,7 +297,7 @@ const Base64ImageCard: React.FC<Base64ImageCardProps> = ({
         </div>
 
         <div style={{ display: 'flex', gap: '6px' }}>
-          <button 
+          <button
             type="button"
             onClick={handleCopyBase64}
             className="base64-image-card-btn base64-image-card-btn-secondary"
@@ -278,13 +305,13 @@ const Base64ImageCard: React.FC<Base64ImageCardProps> = ({
             {copiedBase64 ? <Check size={12} /> : <Copy size={12} />}
             {copiedBase64 ? 'Base64 Copied!' : 'Copy Base64'}
           </button>
-          <button 
+          <button
             type="button"
             onClick={() => setShowRaw(!showRaw)}
             className="base64-image-card-btn base64-image-card-btn-secondary"
             style={{
-              background: showRaw ? 'rgba(99, 102, 241, 0.12)' : undefined,
-              borderColor: showRaw ? 'rgba(99, 102, 241, 0.3)' : undefined,
+              background: showRaw ? 'var(--bg-tertiary)' : undefined,
+              borderColor: showRaw ? 'var(--glass-border-hover)' : undefined,
               color: showRaw ? 'var(--accent-purple)' : undefined
             }}
           >
@@ -299,7 +326,7 @@ const Base64ImageCard: React.FC<Base64ImageCardProps> = ({
         <div className="base64-image-card-raw">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Raw Base64 Response Payload</span>
-            <button 
+            <button
               type="button"
               onClick={handleCopyDataUrl}
               style={{
@@ -319,8 +346,8 @@ const Base64ImageCard: React.FC<Base64ImageCardProps> = ({
           </div>
           <textarea
             readOnly
-            value={rawBase64}
-            rows={5}
+            value={displayedBase64}
+            rows={8}
             className="base64-image-card-textarea"
             onClick={(e) => (e.target as HTMLTextAreaElement).select()}
           />
@@ -352,14 +379,14 @@ const FormattedText: React.FC<FormattedTextProps> = ({ text, isStreaming, onZoom
   let isPreparingImage = false;
 
   const contentLower = text.toLowerCase();
-  const hasBase64Signature = contentLower.includes('data:image/') || 
-                             contentLower.includes('ivborw0kggo') || 
-                             contentLower.includes('/9j/') ||
-                             contentLower.includes('r0lgod') ||
-                             contentLower.includes('uklgr') ||
-                             contentLower.includes('phn2zy') ||
-                             contentLower.includes('pd94bw') ||
-                             contentLower.includes('base64,');
+  const hasBase64Signature = contentLower.includes('data:image/') ||
+    contentLower.includes('ivborw0kggo') ||
+    contentLower.includes('/9j/') ||
+    contentLower.includes('r0lgod') ||
+    contentLower.includes('uklgr') ||
+    contentLower.includes('phn2zy') ||
+    contentLower.includes('pd94bw') ||
+    contentLower.includes('base64,');
 
   let textWithoutImages = text;
   if (hasBase64Signature) {
@@ -373,7 +400,7 @@ const FormattedText: React.FC<FormattedTextProps> = ({ text, isStreaming, onZoom
           firstIndex = idx;
         }
       }
-      
+
       if (firstIndex !== -1) {
         let stripStart = firstIndex;
         const leadingText = text.slice(0, firstIndex);
@@ -393,11 +420,11 @@ const FormattedText: React.FC<FormattedTextProps> = ({ text, isStreaming, onZoom
       // Stream is complete, extract and substitute base64 blocks in-place
       // Regex detects prefixed base64 URIs and raw image base64 blocks
       const imageRegex = /(data:image\/(?:png|jpeg|jpg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=\r\n]+)|((?:iVBORw0KGgo|R0lGODlh|R0lGODdh|UklGR|PHN2Zy|PD94bW|\/9j\/)[A-Za-z0-9+\/=\r\n]{100,})/g;
-      
+
       let match;
       let tempText = text;
       const matches: { index: number; length: number; matchStr: string; isDataUrl: boolean }[] = [];
-      
+
       while ((match = imageRegex.exec(text)) !== null) {
         matches.push({
           index: match.index,
@@ -406,21 +433,21 @@ const FormattedText: React.FC<FormattedTextProps> = ({ text, isStreaming, onZoom
           isDataUrl: !!match[1]
         });
       }
-      
+
       // Sort backwards to prevent index shift during replacement
       matches.sort((a, b) => b.index - a.index);
-      
+
       const imageList: ExtractedImage[] = [];
-      
+
       for (let i = 0; i < matches.length; i++) {
         const m = matches[i];
         const fullMatch = m.matchStr;
         const cleanBase64Full = fullMatch.replace(/[\s\n()]+/g, '');
-        
+
         let dataUrl = '';
         let rawBase64 = '';
         let mimeType = 'image/png';
-        
+
         if (m.isDataUrl) {
           const mimeMatch = cleanBase64Full.match(/data:(image\/(?:png|jpeg|jpg|webp|gif|svg\+xml));base64,(.*)/);
           if (mimeMatch) {
@@ -444,11 +471,11 @@ const FormattedText: React.FC<FormattedTextProps> = ({ text, isStreaming, onZoom
           }
           dataUrl = `data:${mimeType};base64,${rawBase64}`;
         }
-        
+
         let replaceStart = m.index;
         let replaceEnd = m.index + m.length;
         let altText = '';
-        
+
         let leadingText = text.slice(0, m.index);
         let trailingText = text.slice(m.index + m.length);
 
@@ -462,10 +489,10 @@ const FormattedText: React.FC<FormattedTextProps> = ({ text, isStreaming, onZoom
           leadingText = text.slice(0, replaceStart);
           trailingText = text.slice(replaceEnd);
         }
-        
+
         const markdownMatch = leadingText.match(/!\[([^\]]*)\]\(\s*$/);
         const hasClosingParen = trailingText.trim().startsWith(')');
-        
+
         if (markdownMatch && hasClosingParen) {
           replaceStart = markdownMatch.index!;
           const closingParenOffset = trailingText.indexOf(')') + 1;
@@ -478,12 +505,12 @@ const FormattedText: React.FC<FormattedTextProps> = ({ text, isStreaming, onZoom
             altText = altOnlyMatch[1] || '';
           }
         }
-        
+
         const imgId = `img_${matches.length - 1 - i}`;
         const placeholder = `%%IMAGE_PLACEHOLDER_${imgId}%%`;
-        
+
         tempText = tempText.slice(0, replaceStart) + placeholder + tempText.slice(replaceEnd);
-        
+
         imageList.push({
           id: imgId,
           dataUrl,
@@ -492,11 +519,11 @@ const FormattedText: React.FC<FormattedTextProps> = ({ text, isStreaming, onZoom
           altText
         });
       }
-      
+
       imageList.reverse();
       extractedImages.push(...imageList);
       textWithoutImages = tempText;
-      
+
       // Fallback: If signature present but regex didn't extract any complete image, handle as malformed payload
       if (extractedImages.length === 0) {
         let firstIndex = -1;
@@ -507,18 +534,18 @@ const FormattedText: React.FC<FormattedTextProps> = ({ text, isStreaming, onZoom
             firstIndex = idx;
           }
         }
-        
+
         if (firstIndex !== -1) {
           const partialText = text.slice(firstIndex);
           const rawBlockMatch = partialText.match(/^[A-Za-z0-9+/=\s\r\n:;,]+/);
           if (rawBlockMatch) {
             const rawBlockStr = rawBlockMatch[0];
             const cleanRawBlock = rawBlockStr.replace(/[\s\n()]+/g, '');
-            
+
             let dataUrl = '';
             let rawBase64 = '';
             let mimeType = 'image/png';
-            
+
             if (cleanRawBlock.startsWith('data:')) {
               const mimeMatch = cleanRawBlock.match(/data:(image\/(?:png|jpeg|jpg|webp|gif|svg\+xml));base64,(.*)/);
               if (mimeMatch) {
@@ -543,10 +570,10 @@ const FormattedText: React.FC<FormattedTextProps> = ({ text, isStreaming, onZoom
               }
               dataUrl = `data:${mimeType};base64,${rawBase64}`;
             }
-            
+
             let replaceStart = firstIndex;
             let replaceEnd = firstIndex + rawBlockStr.length;
-            
+
             let leadingText = text.slice(0, firstIndex);
             let trailingText = text.slice(replaceEnd);
 
@@ -563,17 +590,17 @@ const FormattedText: React.FC<FormattedTextProps> = ({ text, isStreaming, onZoom
             const markdownMatch = leadingText.match(/!\[([^\]]*)\]\(\s*$/);
             const hasClosingParen = trailingText.trim().startsWith(')');
             let altText = '';
-            
+
             if (markdownMatch && hasClosingParen) {
               replaceStart = markdownMatch.index!;
               const closingParenOffset = trailingText.indexOf(')') + 1;
               replaceEnd = replaceEnd + closingParenOffset;
               altText = markdownMatch[1] || '';
             }
-            
+
             const imgId = 'malformed_0';
             textWithoutImages = text.slice(0, replaceStart) + `%%IMAGE_PLACEHOLDER_${imgId}%%` + text.slice(replaceEnd);
-            
+
             extractedImages.push({
               id: imgId,
               dataUrl,
@@ -589,7 +616,7 @@ const FormattedText: React.FC<FormattedTextProps> = ({ text, isStreaming, onZoom
 
   // Split by code blocks and image placeholders
   const parts = textWithoutImages.split(/(```[\s\S]*?```|%%IMAGE_PLACEHOLDER_[a-zA-Z0-9_]+%%)/g);
-  
+
   const renderFormattedTextBody = (partString: string, partIdx: number) => {
     if (!partString) return null;
 
@@ -598,10 +625,10 @@ const FormattedText: React.FC<FormattedTextProps> = ({ text, isStreaming, onZoom
       const language = match ? match[1] : '';
       const code = match ? match[2] : partString.slice(3, -3);
       return (
-        <CodeBlock 
-          key={partIdx} 
-          language={language || 'code'} 
-          content={code} 
+        <CodeBlock
+          key={partIdx}
+          language={language || 'code'}
+          content={code}
         />
       );
     } else if (partString.startsWith('%%IMAGE_PLACEHOLDER_') && partString.endsWith('%%')) {
@@ -625,6 +652,11 @@ const FormattedText: React.FC<FormattedTextProps> = ({ text, isStreaming, onZoom
       let listType: 'ul' | 'ol' | null = null;
       let listKey = 0;
 
+      let currentTableRows: string[][] = [];
+      let isParsingTable = false;
+      let tableAlignments: ('left' | 'center' | 'right' | null)[] = [];
+      let tableKey = 0;
+
       const flushList = () => {
         if (currentListItems.length > 0) {
           if (listType === 'ul') {
@@ -635,6 +667,74 @@ const FormattedText: React.FC<FormattedTextProps> = ({ text, isStreaming, onZoom
           currentListItems = [];
           listType = null;
           listKey++;
+        }
+      };
+
+      const parseTableRow = (rowText: string): string[] => {
+        let trimmed = rowText.trim();
+        if (trimmed.startsWith('|')) {
+          trimmed = trimmed.substring(1);
+        }
+        if (trimmed.endsWith('|')) {
+          trimmed = trimmed.substring(0, trimmed.length - 1);
+        }
+        return trimmed.split('|').map(cell => cell.trim());
+      };
+
+      const parseAlignments = (rowText: string): ('left' | 'center' | 'right' | null)[] => {
+        const cells = parseTableRow(rowText);
+        return cells.map(cell => {
+          const left = cell.startsWith(':');
+          const right = cell.endsWith(':');
+          if (left && right) return 'center';
+          if (left) return 'left';
+          if (right) return 'right';
+          return null;
+        });
+      };
+
+      const flushTable = () => {
+        if (currentTableRows.length > 0) {
+          const headerRow = currentTableRows[0];
+          const bodyRows = currentTableRows.slice(1);
+
+          elements.push(
+            <div key={`table-wrapper-${partIdx}-${tableKey}`} className="table-responsive">
+              <table className="markdown-table">
+                <thead>
+                  <tr>
+                    {headerRow.map((cell, cellIdx) => {
+                      const align = tableAlignments[cellIdx] || 'left';
+                      return (
+                        <th key={`th-${cellIdx}`} style={{ textAlign: align }}>
+                          {parseInlineFormatting(cell)}
+                        </th>
+                      );
+                    })}
+                  </tr>
+                </thead>
+                <tbody>
+                  {bodyRows.map((row, rowIdx) => (
+                    <tr key={`tr-${rowIdx}`}>
+                      {headerRow.map((_, cellIdx) => {
+                        const cell = row[cellIdx] || '';
+                        const align = tableAlignments[cellIdx] || 'left';
+                        return (
+                          <td key={`td-${cellIdx}`} style={{ textAlign: align }}>
+                            {parseInlineFormatting(cell)}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
+          currentTableRows = [];
+          tableAlignments = [];
+          isParsingTable = false;
+          tableKey++;
         }
       };
 
@@ -650,8 +750,46 @@ const FormattedText: React.FC<FormattedTextProps> = ({ text, isStreaming, onZoom
         });
       };
 
-      lines.forEach((line, lineIdx) => {
+      const isTableRow = (trimmed: string) => {
+        if (!trimmed.startsWith('|') || trimmed.lastIndexOf('|') === 0) {
+          return false;
+        }
+        // An empty row like "||" or "|   |" or "| |" should not be counted
+        const content = trimmed.replace(/[|:\s]/g, '');
+        return content.length > 0;
+      };
+
+      const isSeparatorRow = (trimmed: string) => {
+        return isTableRow(trimmed) && trimmed.replace(/[|:\s-]/g, '') === '';
+      };
+
+      let lineIdx = 0;
+      while (lineIdx < lines.length) {
+        const line = lines[lineIdx];
         const trimmedLine = line.trim();
+
+        if (isTableRow(trimmedLine)) {
+          if (!isParsingTable) {
+            const nextLine = lines[lineIdx + 1];
+            if (nextLine && isSeparatorRow(nextLine.trim())) {
+              flushList();
+              isParsingTable = true;
+              tableAlignments = parseAlignments(nextLine.trim());
+              currentTableRows.push(parseTableRow(trimmedLine));
+              lineIdx += 2;
+              continue;
+            }
+          } else {
+            currentTableRows.push(parseTableRow(trimmedLine));
+            lineIdx++;
+            continue;
+          }
+        }
+
+        if (isParsingTable) {
+          flushTable();
+        }
+
         if (trimmedLine.startsWith('### ')) {
           flushList();
           elements.push(<h3 key={`h3-${lineIdx}`}>{parseInlineFormatting(trimmedLine.slice(4))}</h3>);
@@ -689,8 +827,13 @@ const FormattedText: React.FC<FormattedTextProps> = ({ text, isStreaming, onZoom
           flushList();
           elements.push(<p key={`p-${lineIdx}`}>{parseInlineFormatting(line)}</p>);
         }
-      });
 
+        lineIdx++;
+      }
+
+      if (isParsingTable) {
+        flushTable();
+      }
       flushList();
       return <React.Fragment key={partIdx}>{elements}</React.Fragment>;
     }
@@ -699,7 +842,7 @@ const FormattedText: React.FC<FormattedTextProps> = ({ text, isStreaming, onZoom
   return (
     <div className="markdown-content">
       {textWithoutImages ? parts.map((part, idx) => renderFormattedTextBody(part, idx)) : null}
-      
+
       {/* SKELETON LOADER WHILE STREAMING/PREPARING BASE64 */}
       {isPreparingImage && (
         <div className="image-message-card skeleton-loading" style={{ marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '8px', maxWidth: '320px' }}>
@@ -728,9 +871,9 @@ export default function Home() {
   const [selectedModel, setSelectedModel] = useState('');
   const [customModel, setCustomModel] = useState('');
   const [useCustomModel, setUseCustomModel] = useState(false);
-  
 
-  
+
+
   // Advanced Settings State
   const [showSettings, setShowSettings] = useState(false);
   const [systemPrompt, setSystemPrompt] = useState('You are a helpful, direct, and intelligent AI assistant.');
@@ -741,16 +884,65 @@ export default function Home() {
 
   // UI State
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true);
+  const [isEndpointExpanded, setIsEndpointExpanded] = useState(true);
+  const [isModelExpanded, setIsModelExpanded] = useState(true);
   const [isLoadingModels, setIsLoadingModels] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isDarkMode, setIsDarkMode] = useState(false);
-  
+
   // Collapsed states of thinking panels per message
   const [collapsedThinking, setCollapsedThinking] = useState<Record<string, boolean>>({});
 
   // Lightbox overlay state
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+
+  // MUI Theme matching the app's current style
+  const muiTheme = useMemo(() => createTheme({
+    palette: {
+      mode: isDarkMode ? 'dark' : 'light',
+      primary: {
+        main: isDarkMode ? '#ffffff' : '#0f172a',
+      },
+      background: {
+        default: isDarkMode ? '#0a0b0f' : '#f8fafc',
+        paper: isDarkMode ? '#12141a' : '#ffffff',
+      },
+      text: {
+        primary: isDarkMode ? '#f1f5f9' : '#0f172a',
+        secondary: isDarkMode ? '#94a3b8' : '#475569',
+      }
+    },
+    typography: {
+      fontFamily: 'inherit',
+    },
+    components: {
+      MuiAutocomplete: {
+        styleOverrides: {
+          paper: {
+            border: isDarkMode ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(0, 0, 0, 0.08)',
+            boxShadow: isDarkMode ? '0 10px 15px -3px rgba(0,0,0,0.5)' : '0 10px 15px -3px rgba(0,0,0,0.1)',
+            backgroundColor: isDarkMode ? '#12141a !important' : '#ffffff !important',
+          },
+          listbox: {
+            padding: '4px',
+          },
+          option: {
+            fontSize: '0.85rem',
+            borderRadius: '6px',
+            margin: '2px 0',
+            fontFamily: 'inherit',
+            '&[aria-selected="true"]': {
+              backgroundColor: isDarkMode ? 'rgba(255, 255, 255, 0.08) !important' : 'rgba(15, 23, 42, 0.06) !important',
+            },
+            '&.Mui-focused': {
+              backgroundColor: isDarkMode ? 'rgba(255, 255, 255, 0.05) !important' : 'rgba(0, 0, 0, 0.04) !important',
+            }
+          }
+        }
+      }
+    }
+  }), [isDarkMode]);
 
   // ─── Hydrate settings from localStorage on mount ───
   useEffect(() => {
@@ -766,10 +958,18 @@ export default function Home() {
         if (s.systemPrompt !== undefined) setSystemPrompt(s.systemPrompt);
         if (s.temperature !== undefined) setTemperature(s.temperature);
         if (s.maxTokens !== undefined) setMaxTokens(s.maxTokens);
-        if (s.isDarkMode === true) setIsDarkMode(true);
+        if (s.isDarkMode !== undefined) {
+          setIsDarkMode(s.isDarkMode);
+        } else {
+          setIsDarkMode(false);
+        }
+      } else {
+        // First visit: default to light mode
+        setIsDarkMode(false);
       }
     } catch {
-      // localStorage not available or corrupted — use defaults
+      // localStorage not available or corrupted — use default light mode
+      setIsDarkMode(false);
     }
     setHydrated(true);
   }, []);
@@ -825,16 +1025,27 @@ export default function Home() {
 
 
 
-  // Scroll to bottom whenever messages list grows or thinking updates
+  // Scroll to bottom whenever messages list grows or thinking updates (use behavior: 'auto' while streaming to avoid thrashing)
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, collapsedThinking]);
+    messagesEndRef.current?.scrollIntoView({
+      behavior: isStreaming ? 'auto' : 'smooth'
+    });
+  }, [messages, collapsedThinking, isStreaming]);
 
-  // Auto-grow input text area
+  // Keep chat input focused on mount, stream completion, model changes, and clearing chat
+  useEffect(() => {
+    if (hydrated && !isStreaming) {
+      textareaRef.current?.focus();
+    }
+  }, [hydrated, isStreaming, messages.length, selectedModel, customModel, useCustomModel]);
+
+  // Auto-grow input text area and dynamically manage overflow visibility
   useEffect(() => {
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
-      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 200)}px`;
+      const scrollHeight = textareaRef.current.scrollHeight;
+      textareaRef.current.style.height = `${Math.min(scrollHeight, 200)}px`;
+      textareaRef.current.style.overflowY = scrollHeight > 200 ? 'auto' : 'hidden';
     }
   }, [inputPrompt]);
 
@@ -882,7 +1093,7 @@ export default function Home() {
   // Chat completion streaming or image generation trigger
   const handleSendMessage = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    
+
     const activeModel = useCustomModel ? customModel.trim() : selectedModel;
     const prompt = inputPrompt.trim();
 
@@ -932,7 +1143,7 @@ export default function Home() {
         tokens: 0
       }
     };
-    
+
     setMessages(prev => [...prev, initialAssistantMessage]);
 
     // Track latencies
@@ -974,7 +1185,7 @@ export default function Home() {
       if (systemPrompt.trim()) {
         apiMessages.push({ role: 'system' as const, content: systemPrompt.trim() });
       }
-      
+
       updatedMessages.forEach(msg => {
         let cleanContent = msg.content;
         if (cleanContent) {
@@ -1018,9 +1229,37 @@ export default function Home() {
       const decoder = new TextDecoder();
       let buffer = '';
 
+      let lastUpdateTime = 0;
+
       while (true) {
         const { done, value } = await reader.read();
-        if (done) break;
+
+        // Final update upon stream completion to ensure accurate state
+        if (done) {
+          const elapsedMs = Date.now() - requestStartTime;
+          const elapsedSec = elapsedMs / 1000;
+          const speed = tokensGenerated / (elapsedSec - (ttftVal / 1000) || 0.1);
+
+          setMessages(prev => {
+            return prev.map(msg => {
+              if (msg.id === assistantMessageId) {
+                return {
+                  ...msg,
+                  content: contentStream,
+                  thinking: thinkingStream,
+                  metrics: {
+                    ttft: ttftVal,
+                    speed: Math.round(speed * 10) / 10,
+                    elapsed: Math.round(elapsedMs / 100) / 10,
+                    tokens: tokensGenerated
+                  }
+                };
+              }
+              return msg;
+            });
+          });
+          break;
+        }
 
         if (!firstTokenReceived) {
           firstTokenReceived = true;
@@ -1031,6 +1270,7 @@ export default function Home() {
         const lines = buffer.split('\n');
         buffer = lines.pop() || '';
 
+        let chunkTokens = 0;
         for (const line of lines) {
           const trimmed = line.trim();
           if (!trimmed) continue;
@@ -1038,39 +1278,44 @@ export default function Home() {
           try {
             const parsed = JSON.parse(trimmed);
             tokensGenerated++;
+            chunkTokens++;
 
             if (parsed.type === 'thinking') {
               thinkingStream += parsed.text;
             } else if (parsed.type === 'content') {
               contentStream += parsed.text;
             }
-
-            const elapsedMs = Date.now() - requestStartTime;
-            const elapsedSec = elapsedMs / 1000;
-            // Speed calculation tokens per second (excluding the initial TTFT layout)
-            const speed = tokensGenerated / (elapsedSec - (ttftVal / 1000) || 0.1);
-
-            setMessages(prev => {
-              return prev.map(msg => {
-                if (msg.id === assistantMessageId) {
-                  return { 
-                    ...msg, 
-                    content: contentStream,
-                    thinking: thinkingStream,
-                    metrics: {
-                      ttft: ttftVal,
-                      speed: Math.round(speed * 10) / 10,
-                      elapsed: Math.round(elapsedMs / 100) / 10,
-                      tokens: tokensGenerated
-                    }
-                  };
-                }
-                return msg;
-              });
-            });
           } catch (e) {
             // Ignore partial parse failures
           }
+        }
+
+        // Throttle React state updates to at most once every 80ms to avoid locking the browser thread
+        const now = Date.now();
+        if (chunkTokens > 0 && (now - lastUpdateTime > 80)) {
+          lastUpdateTime = now;
+          const elapsedMs = now - requestStartTime;
+          const elapsedSec = elapsedMs / 1000;
+          const speed = tokensGenerated / (elapsedSec - (ttftVal / 1000) || 0.1);
+
+          setMessages(prev => {
+            return prev.map(msg => {
+              if (msg.id === assistantMessageId) {
+                return {
+                  ...msg,
+                  content: contentStream,
+                  thinking: thinkingStream,
+                  metrics: {
+                    ttft: ttftVal,
+                    speed: Math.round(speed * 10) / 10,
+                    elapsed: Math.round(elapsedMs / 100) / 10,
+                    tokens: tokensGenerated
+                  }
+                };
+              }
+              return msg;
+            });
+          });
         }
       }
 
@@ -1115,7 +1360,7 @@ export default function Home() {
     <div className="app-container">
       {/* Sidebar Overlay for Mobile - only render when sidebar is open */}
       {!isSidebarCollapsed && (
-        <div 
+        <div
           className="sidebar-overlay active"
           onClick={() => setIsSidebarCollapsed(true)}
         />
@@ -1123,205 +1368,333 @@ export default function Home() {
 
       {/* Configuration Sidebar */}
       <aside className={`sidebar glass-panel ${isSidebarCollapsed ? 'collapsed' : ''}`}>
+        {/* Sidebar Header */}
         <div className="sidebar-header">
-          <h1 className="logo">
-            <Sparkles size={20} className="logo-icon" />
-            LLM Tester
-          </h1>
-          <button 
-            className="toggle-sidebar-btn" 
-            onClick={() => setIsSidebarCollapsed(true)}
-            title="Collapse Sidebar"
+          <button className="sidebar-logo-btn" title="Home" type="button" style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
+            <img src="/favicon.ico" alt="Logo" style={{ width: '22px', height: '22px' }} />
+          </button>
+
+          <button
+            className="toggle-sidebar-btn"
+            onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+            title={isSidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
             type="button"
-            aria-label="Close sidebar"
+            aria-label={isSidebarCollapsed ? "Open sidebar" : "Close sidebar"}
           >
-            <Menu size={18} />
+            <PanelLeft size={18} />
           </button>
         </div>
 
-        <div className="form-group">
-          <label className="form-label">BASE URL</label>
-          <input 
-            type="text" 
-            className="form-input"
-            value={baseURL}
-            onChange={(e) => setBaseURL(e.target.value)}
-            placeholder="https://api.openai.com/v1"
-          />
-        </div>
-
-        <div className="form-group">
-          <label className="form-label">API KEY (OPTIONAL)</label>
-          <div className="input-container">
-            <input 
-              type={showApiKey ? "text" : "password"} 
-              className="form-input"
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-              placeholder={isAnthropicStyle ? "sk-ant-..." : "sk-..."}
-            />
-            <button 
-              type="button" 
-              className="password-toggle"
-              onClick={() => setShowApiKey(!showApiKey)}
-            >
-              {showApiKey ? <EyeOff size={16} /> : <Eye size={16} />}
-            </button>
-          </div>
-        </div>
-
-        <button 
-          className="btn btn-primary"
-          onClick={handleFetchModels}
-          disabled={isLoadingModels}
-        >
-          {isLoadingModels ? (
-            <>
-              <RefreshCw size={16} className="animate-spin" style={{ animation: 'spin 1.5s linear infinite' }} />
-              Fetching models...
-            </>
-          ) : (
-            'Fetch Available Models'
-          )}
-        </button>
-
-        {/* Model Selection */}
-        <div className="form-group">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <label className="form-label">CHOOSE MODEL</label>
-            <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}>
-              <input 
-                type="checkbox" 
-                checked={useCustomModel} 
-                onChange={(e) => setUseCustomModel(e.target.checked)} 
-              />
-              Custom Name
-            </label>
+        {/* Top Navigation Links (ChatGPT style) */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+          <div className="sidebar-nav-item" onClick={handleClearChat} title="Clear conversation and start new chat">
+            <Plus size={16} />
+            <span>New chat</span>
           </div>
 
-          {useCustomModel ? (
-            <input 
-              type="text" 
-              className="form-input"
-              value={customModel}
-              onChange={(e) => setCustomModel(e.target.value)}
-              placeholder="e.g. gpt-4o-mini"
-            />
-          ) : (
-            <select 
-              className="form-select"
-              value={selectedModel}
-              onChange={(e) => setSelectedModel(e.target.value)}
-              disabled={models.length === 0}
-            >
-              {models.length === 0 ? (
-                <option value="">No models loaded</option>
-              ) : (
-                models.map(model => (
-                  <option key={model.id} value={model.id}>{model.name}</option>
-                ))
-              )}
-            </select>
-          )}
-        </div>
-
-        {/* Toggle Advanced Settings */}
-        <div className="form-group" style={{ marginTop: '4px' }}>
-          <button 
-            type="button"
-            className="btn btn-secondary" 
-            style={{ width: '100%', justifyContent: 'space-between', padding: '10px' }}
-            onClick={() => setShowSettings(!showSettings)}
+          <div
+            className={`sidebar-nav-item ${isEndpointExpanded ? 'active' : ''}`}
+            onClick={() => {
+              if (isSidebarCollapsed) {
+                setIsSidebarCollapsed(false);
+                setIsEndpointExpanded(true);
+              } else {
+                setIsEndpointExpanded(!isEndpointExpanded);
+              }
+            }}
+            title="Toggle Endpoint Configuration"
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}
           >
-            <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Settings size={16} />
-              Advanced Parameters
+            <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <Folder size={16} />
+              <span>Endpoint Config</span>
             </span>
-            {showSettings ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-          </button>
+            <ChevronDown size={14} style={{ transform: isEndpointExpanded ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s', opacity: 0.7 }} />
+          </div>
+
+          {isEndpointExpanded && (
+            <div className="sidebar-sub-panel" style={{ display: 'flex', flexDirection: 'column', gap: '12px', padding: '12px', background: 'rgba(0,0,0,0.03)', borderRadius: '10px', border: '1px solid var(--glass-border)', margin: '4px 0 8px 0' }}>
+              <div className="form-group">
+                <label className="form-label">Base URL</label>
+                <input
+                  type="text"
+                  className="form-input url-input"
+                  value={baseURL}
+                  onChange={(e) => {
+                    setBaseURL(e.target.value);
+                    setModels([]);
+                    setSelectedModel('');
+                  }}
+                  placeholder="https://api.openai.com/v1"
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">API Key (Optional)</label>
+                <div className="input-container">
+                  <input
+                    type={showApiKey ? "text" : "password"}
+                    className="form-input"
+                    value={apiKey}
+                    onChange={(e) => {
+                      setApiKey(e.target.value);
+                      setModels([]);
+                      setSelectedModel('');
+                    }}
+                    placeholder={isAnthropicStyle ? "sk-ant-..." : "sk-..."}
+                  />
+                  <button
+                    type="button"
+                    className="password-toggle"
+                    onClick={() => setShowApiKey(!showApiKey)}
+                  >
+                    {showApiKey ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+              </div>
+
+              <button
+                className={`fetch-models-btn ${isLoadingModels ? 'loading' : ''} ${models.length > 0 ? 'success' : ''}`}
+                onClick={handleFetchModels}
+                disabled={isLoadingModels}
+                type="button"
+              >
+                {isLoadingModels ? (
+                  <>
+                    <RefreshCw size={14} className="loading-icon" />
+                    <span>Fetching Models...</span>
+                  </>
+                ) : models.length > 0 ? (
+                  <>
+                    <Check size={14} />
+                    <span>{models.length} Models Loaded</span>
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw size={14} />
+                    <span>Fetch Available Models</span>
+                  </>
+                )}
+              </button>
+            </div>
+          )}
+
+          <div
+            className={`sidebar-nav-item ${isModelExpanded ? 'active' : ''}`}
+            onClick={() => {
+              if (isSidebarCollapsed) {
+                setIsSidebarCollapsed(false);
+                setIsModelExpanded(true);
+              } else {
+                setIsModelExpanded(!isModelExpanded);
+              }
+            }}
+            title="Toggle Model Selector"
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}
+          >
+            <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <Cpu size={16} />
+              <span>Model Selection</span>
+            </span>
+            <ChevronDown size={14} style={{ transform: isModelExpanded ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s', opacity: 0.7 }} />
+          </div>
+
+          {isModelExpanded && (
+            <div className="sidebar-sub-panel" style={{ display: 'flex', flexDirection: 'column', gap: '12px', padding: '12px', background: 'rgba(0,0,0,0.03)', borderRadius: '10px', border: '1px solid var(--glass-border)', margin: '4px 0 8px 0' }}>
+              <div className="form-group">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <label className="form-label">Choose Model</label>
+                  <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={useCustomModel}
+                      onChange={(e) => setUseCustomModel(e.target.checked)}
+                    />
+                    Custom Name
+                  </label>
+                </div>
+
+                {useCustomModel ? (
+                  <input
+                    type="text"
+                    className="form-input"
+                    value={customModel}
+                    onChange={(e) => setCustomModel(e.target.value)}
+                    placeholder="e.g. gpt-4o-mini"
+                  />
+                ) : (
+                  <ThemeProvider theme={muiTheme}>
+                    <Autocomplete
+                      disabled={models.length === 0}
+                      options={models}
+                      getOptionLabel={(option) => {
+                        if (typeof option === 'string') return option;
+                        return option.name || option.id || '';
+                      }}
+                      value={models.find(m => m.id === selectedModel) || null}
+                      onChange={(_, newValue) => {
+                        setSelectedModel(newValue ? newValue.id : '');
+                      }}
+                      isOptionEqualToValue={(option, value) => option.id === value.id}
+                      renderInput={(params) => (
+                        <TextField
+                          {...params}
+                          placeholder={models.length === 0 ? "No models loaded" : "Search model..."}
+                          size="small"
+                          sx={{
+                            '& .MuiOutlinedInput-root': {
+                              backgroundColor: isDarkMode ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.03)',
+                              borderRadius: '10px',
+                              color: 'var(--text-primary)',
+                              fontFamily: 'inherit',
+                              fontSize: '0.85rem',
+                              '& fieldset': {
+                                borderColor: 'var(--glass-border)',
+                              },
+                              '&:hover fieldset': {
+                                borderColor: 'var(--glass-border-hover)',
+                              },
+                              '&.Mui-focused fieldset': {
+                                borderColor: 'var(--accent-purple) !important',
+                                borderWidth: '1px',
+                              },
+                            },
+                            '& .MuiInputBase-input': {
+                              color: 'var(--text-primary)',
+                              fontFamily: 'inherit',
+                              fontSize: '0.85rem',
+                              '&::placeholder': {
+                                color: 'var(--text-tertiary)',
+                                opacity: 0.7,
+                              }
+                            },
+                          }}
+                        />
+                      )}
+                      sx={{
+                        width: '100%',
+                        '& .MuiAutocomplete-clearIndicator': {
+                          color: 'var(--text-secondary)',
+                        },
+                        '& .MuiAutocomplete-popupIndicator': {
+                          color: 'var(--text-secondary)',
+                        },
+                        '& .MuiAutocomplete-noOptions': {
+                          fontSize: '0.85rem',
+                          color: 'var(--text-secondary)',
+                          fontFamily: 'inherit',
+                        }
+                      }}
+                    />
+                  </ThemeProvider>
+                )}
+              </div>
+            </div>
+          )}
+
+          <div
+            className={`sidebar-nav-item ${showSettings ? 'active' : ''}`}
+            onClick={() => {
+              if (isSidebarCollapsed) {
+                setIsSidebarCollapsed(false);
+                setShowSettings(true);
+              } else {
+                setShowSettings(!showSettings);
+              }
+            }}
+            title="Toggle Advanced Parameters"
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}
+          >
+            <span style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <Sliders size={16} />
+              <span>Advanced Settings</span>
+            </span>
+            <ChevronDown size={14} style={{ transform: showSettings ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s', opacity: 0.7 }} />
+          </div>
+
+          {showSettings && (
+            <div className="sidebar-sub-panel" style={{ display: 'flex', flexDirection: 'column', gap: '12px', padding: '12px', background: 'rgba(0,0,0,0.03)', borderRadius: '10px', border: '1px solid var(--glass-border)', margin: '4px 0 8px 0' }}>
+              <div className="form-group">
+                <label className="form-label">System Instruction</label>
+                <textarea
+                  className="form-input"
+                  rows={3}
+                  value={systemPrompt}
+                  onChange={(e) => setSystemPrompt(e.target.value)}
+                  placeholder="Instructions for the assistant..."
+                  style={{ resize: 'vertical', minHeight: '60px' }}
+                />
+              </div>
+
+              <div className="form-group">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <label className="form-label">Temperature ({temperature !== null ? temperature : 'default'})</label>
+                  {temperature !== null && (
+                    <button
+                      type="button"
+                      className="reset-default-btn"
+                      onClick={() => setTemperature(null)}
+                      title="Reset to default temperature"
+                    >
+                      <span className="reset-default-text">Reset</span>
+                      <span className="reset-default-icon">×</span>
+                    </button>
+                  )}
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="2"
+                  step="0.1"
+                  value={temperature !== null ? temperature : 1}
+                  onChange={(e) => setTemperature(parseFloat(e.target.value))}
+                  style={{
+                    opacity: temperature === null ? 0.7 : 1
+                  }}
+                />
+              </div>
+
+              <div className="form-group">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <label className="form-label">Max Response Tokens ({maxTokens !== null ? maxTokens : 'default'})</label>
+                  {maxTokens !== null && (
+                    <button
+                      type="button"
+                      className="reset-default-btn"
+                      onClick={() => setMaxTokens(null)}
+                      title="Reset to default tokens"
+                    >
+                      <span className="reset-default-text">Reset</span>
+                      <span className="reset-default-icon">×</span>
+                    </button>
+                  )}
+                </div>
+                <input
+                  type="number"
+                  className="form-input"
+                  min="1"
+                  max="32768"
+                  value={maxTokens !== null ? maxTokens : ''}
+                  placeholder="Model Default (e.g. 4096)"
+                  onChange={(e) => setMaxTokens(e.target.value === '' ? null : parseInt(e.target.value, 10) || null)}
+                  style={{
+                    opacity: maxTokens === null ? 0.7 : 1
+                  }}
+                />
+              </div>
+            </div>
+          )}
         </div>
 
-        {showSettings && (
-          <div className="advanced-settings-panel">
-            <div className="form-group">
-              <label className="form-label">SYSTEM PROMPT</label>
-              <textarea 
-                className="form-input"
-                style={{ resize: 'vertical', minHeight: '60px' }}
-                value={systemPrompt}
-                onChange={(e) => setSystemPrompt(e.target.value)}
-              />
-            </div>
-
-            <div className="form-group">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                <label className="form-label">TEMPERATURE: {temperature !== null ? temperature : 'Model Default'}</label>
-                <button 
-                  type="button"
-                  className="reset-default-btn"
-                  onClick={() => setTemperature(null)}
-                  disabled={temperature === null}
-                  title={temperature === null ? 'Using Default' : 'Reset to Default'}
-                >
-                  <RefreshCw size={13} className="reset-default-icon" />
-                  <span className="reset-default-text">{temperature === null ? 'Using Default' : 'Reset to Default'}</span>
-                </button>
-              </div>
-              <input 
-                type="range"
-                min="0"
-                max="2"
-                step="0.1"
-                value={temperature !== null ? temperature : 1.0}
-                onChange={(e) => setTemperature(parseFloat(e.target.value))}
-                style={{ 
-                  width: '100%', 
-                  cursor: 'pointer',
-                  opacity: temperature === null ? 0.5 : 1
-                }}
-              />
-            </div>
-
-            <div className="form-group">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                <label className="form-label">MAX TOKENS: {maxTokens !== null ? maxTokens : 'Model Default'}</label>
-                <button 
-                  type="button"
-                  className="reset-default-btn"
-                  onClick={() => setMaxTokens(null)}
-                  disabled={maxTokens === null}
-                  title={maxTokens === null ? 'Using Default' : 'Reset to Default'}
-                >
-                  <RefreshCw size={13} className="reset-default-icon" />
-                  <span className="reset-default-text">{maxTokens === null ? 'Using Default' : 'Reset to Default'}</span>
-                </button>
-              </div>
-              <input 
-                type="number"
-                className="form-input"
-                min="1"
-                max="32768"
-                value={maxTokens !== null ? maxTokens : ''}
-                placeholder="Model Default (e.g. 4096)"
-                onChange={(e) => setMaxTokens(e.target.value === '' ? null : parseInt(e.target.value, 10) || null)}
-                style={{
-                  opacity: maxTokens === null ? 0.7 : 1
-                }}
-              />
+        {/* ChatGPT Footer User Profile */}
+        <div className="sidebar-footer">
+          <div className="user-profile">
+            <div className="user-avatar">RA</div>
+            <div className="user-info">
+              <span className="user-name">RAJESH CHOUDHURY</span>
+              <span className="user-subtitle">Developer Plan</span>
             </div>
           </div>
-        )}
-
-        <div style={{ marginTop: 'auto' }}>
-          <button 
-            className="btn btn-secondary" 
-            style={{ width: '100%', gap: '8px', color: '#ef4444' }}
-            onClick={handleClearChat}
-            disabled={messages.length === 0}
-          >
-            <Trash2 size={16} />
-            Clear Conversation
-          </button>
         </div>
       </aside>
 
@@ -1330,19 +1703,17 @@ export default function Home() {
         {/* Navigation bar */}
         <nav className="chat-navbar">
           <div className="nav-left">
-            {isSidebarCollapsed && (
-              <button 
-                className="toggle-sidebar-btn" 
-                onClick={() => setIsSidebarCollapsed(false)}
-                type="button"
-                aria-label="Open sidebar"
-              >
-                <Menu size={22} />
-              </button>
-            )}
+            <button
+              className={`toggle-sidebar-btn open-btn ${isSidebarCollapsed ? 'visible' : ''}`}
+              onClick={() => setIsSidebarCollapsed(false)}
+              type="button"
+              aria-label="Open sidebar"
+            >
+              <PanelLeft size={22} />
+            </button>
             <span className="nav-title">
-              {useCustomModel 
-                ? (customModel ? `Custom: ${customModel}` : 'LLM Tester') 
+              {useCustomModel
+                ? (customModel ? `Custom: ${customModel}` : 'LLM Tester')
                 : (selectedModel ? `Model: ${selectedModel}` : 'LLM Tester')}
             </span>
           </div>
@@ -1384,8 +1755,8 @@ export default function Home() {
               <h2>Welcome to LLM Tester</h2>
               <p>Configure your OpenAI or Anthropic provider on the left sidebar, fetch your models, and start chatting or generating images in a beautiful glassmorphic experience.</p>
               {isSidebarCollapsed && (
-                <button 
-                  className="btn btn-primary" 
+                <button
+                  className="btn btn-primary"
                   style={{ marginTop: '10px' }}
                   onClick={() => setIsSidebarCollapsed(false)}
                 >
@@ -1395,8 +1766,8 @@ export default function Home() {
             </div>
           ) : (
             messages.map((message, index) => (
-              <div 
-                key={message.id} 
+              <div
+                key={message.id}
                 className={`message-wrapper ${message.role === 'user' ? 'user' : 'assistant'}`}
               >
                 <div className="message-meta-area">
@@ -1427,10 +1798,10 @@ export default function Home() {
                         )}
 
                         {/* 2. CHAT CONTENT */}
-                        <FormattedText 
-                          text={message.content} 
+                        <FormattedText
+                          text={message.content}
                           isStreaming={isStreaming && index === messages.length - 1}
-                          onZoom={setLightboxUrl} 
+                          onZoom={setLightboxUrl}
                         />
                       </>
                     )}
@@ -1478,7 +1849,7 @@ export default function Home() {
         {/* User Input Form */}
         <div className="input-bar-container">
           <form onSubmit={handleSendMessage} className="input-bar">
-            <textarea 
+            <textarea
               ref={textareaRef}
               rows={1}
               className="chat-input"
@@ -1487,16 +1858,16 @@ export default function Home() {
               onKeyDown={handleKeyDown}
               placeholder={
                 isStreaming
-                  ? 'Processing request...' 
-                  : (selectedModel || customModel) 
+                  ? 'Processing request...'
+                  : (selectedModel || customModel)
                     ? `Message ${useCustomModel ? customModel : selectedModel}...`
                     : 'Configure server in sidebar to begin chatting'
               }
               disabled={!(selectedModel || customModel) || isStreaming}
             />
             {isStreaming ? (
-              <button 
-                type="button" 
+              <button
+                type="button"
                 className="stop-btn"
                 onClick={handleStopGeneration}
                 title="Stop Generating"
@@ -1504,8 +1875,8 @@ export default function Home() {
                 <div style={{ width: '12px', height: '12px', backgroundColor: 'currentColor', borderRadius: '2px' }} />
               </button>
             ) : (
-              <button 
-                type="submit" 
+              <button
+                type="submit"
                 className="send-btn"
                 disabled={!inputPrompt.trim() || !(selectedModel || customModel)}
                 title="Send Message"
@@ -1529,8 +1900,8 @@ export default function Home() {
       {lightboxUrl && (
         <div className="lightbox-overlay" onClick={() => setLightboxUrl(null)}>
           <div className="lightbox-content" onClick={(e) => e.stopPropagation()}>
-            <button 
-              className="lightbox-download-btn" 
+            <button
+              className="lightbox-download-btn"
               onClick={() => {
                 const link = document.createElement('a');
                 link.href = lightboxUrl;
